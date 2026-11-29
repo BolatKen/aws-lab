@@ -1,0 +1,122 @@
+{
+    "widgets": [
+        {
+            "type": "alarm",
+            "x": 0,
+            "y": 0,
+            "width": 24,
+            "height": 3,
+            "properties": {
+                "title": "Alarm status",
+                "alarms": [
+                    "arn:aws:cloudwatch:us-east-1:766890404139:alarm:orders-app-DlqAlarm-fj3j9BIVY4tC"
+                ]
+            }
+        },
+        {
+            "type": "metric",
+            "x": 0,
+            "y": 3,
+            "width": 12,
+            "height": 6,
+            "properties": {
+                "title": "Traffic: requests per minute",
+                "region": "us-east-1",
+                "stat": "Sum",
+                "period": 60,
+                "metrics": [
+                    [
+                        "AWS/ApplicationELB",
+                        "RequestCount",
+                        "LoadBalancer",
+                        "app/orders-a-Alb-u2u62cT42adJ/b14880bfc42a202b"
+                    ]
+                ]
+            }
+        },
+        {
+            "type": "metric",
+            "x": 12,
+            "y": 3,
+            "width": 12,
+            "height": 6,
+            "properties": {
+                "title": "Errors: target 5xx",
+                "region": "us-east-1",
+                "stat": "Sum",
+                "period": 60,
+                "metrics": [
+                    [
+                        "AWS/ApplicationELB",
+                        "HTTPCode_Target_5XX_Count",
+                        "LoadBalancer",
+                        "app/orders-a-Alb-u2u62cT42adJ/b14880bfc42a202b"
+                    ]
+                ]
+            }
+        },
+        {
+            "type": "metric",
+            "x": 0,
+            "y": 9,
+            "width": 12,
+            "height": 6,
+            "properties": {
+                "title": "Latency: p99 response time",
+                "region": "us-east-1",
+                "stat": "p99",
+                "period": 60,
+                "metrics": [
+                    [
+                        "AWS/ApplicationELB",
+                        "TargetResponseTime",
+                        "LoadBalancer",
+                        "app/orders-a-Alb-u2u62cT42adJ/b14880bfc42a202b"
+                    ]
+                ]
+            }
+        },
+        {
+            "type": "metric",
+            "x": 12,
+            "y": 9,
+            "width": 12,
+            "height": 6,
+            "properties": {
+                "title": "Saturation: age of oldest message",
+                "region": "us-east-1",
+                "stat": "Maximum",
+                "period": 60,
+                "metrics": [
+                    [
+                        "AWS/SQS",
+                        "ApproximateAgeOfOldestMessage",
+                        "QueueName",
+                        "orders-app-OrdersQueue-y1LfkzluDWI8"
+                    ]
+                ]
+            }
+        },
+        {
+            "type": "metric",
+            "x": 0,
+            "y": 15,
+            "width": 12,
+            "height": 6,
+            "properties": {
+                "title": "Business: orders processed",
+                "region": "us-east-1",
+                "stat": "Sum",
+                "period": 60,
+                "metrics": [
+                    [
+                        "CourseProject/Orders",
+                        "OrdersProcessed",
+                        "Stage",
+                        "dev"
+                    ]
+                ]
+            }
+        }
+    ]
+}
