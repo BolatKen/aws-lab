@@ -144,6 +144,7 @@ Resources:
             Action: sts:AssumeRole
       ManagedPolicyArns:
         - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        - arn:aws:iam::aws:policy/AWSXrayWriteOnlyAccess
       Policies:
         - PolicyName: consume-orders
           PolicyDocument:
@@ -158,6 +159,12 @@ Resources:
               - Effect: Allow
                 Action: dynamodb:PutItem
                 Resource: !GetAtt ProcessedEventsTable.Arn
+              - Effect: Allow
+                Action: cloudwatch:PutMetricData
+                Resource: "*"
+                Condition:
+                  StringEquals:
+                    cloudwatch:namespace: CourseProject/Orders
 
   ConsumerFunction:
     Type: AWS::Lambda::Function
@@ -165,38 +172,89 @@ Resources:
       Runtime: python3.13
       Handler: index.handler
       Timeout: 10
+      TracingConfig:
+        Mode: Active
       Role: !GetAtt ConsumerRole.Arn
       LoggingConfig:
         LogGroup: !Ref ConsumerLogGroup
+        LogFormat: JSON
+        ApplicationLogLevel: INFO
       Environment:
         Variables:
           TABLE_NAME: !Ref ProcessedEventsTable
+          STAGE: !Ref Env
       Code:
         ZipFile: |
-          import json, os, boto3
+          import json, logging, os, secrets, socket, time
+          import boto3
           from botocore.exceptions import ClientError
 
+          logger = logging.getLogger()
+          logger.setLevel(logging.INFO)
+
           table = boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"])
+          cloudwatch = boto3.client("cloudwatch")
+          STAGE = os.environ["STAGE"]
+
+
+          def count_metric(name):
+              try:
+                  cloudwatch.put_metric_data(
+                      Namespace="CourseProject/Orders",
+                      MetricData=[{
+                          "MetricName": name,
+                          "Dimensions": [{"Name": "Stage", "Value": STAGE}],
+                          "Unit": "Count",
+                          "Value": 1,
+                      }],
+                  )
+              except Exception as e:
+                  logger.warning("metric_failed", extra={"errorType": type(e).__name__})
+
+
+          def trace_dynamodb(start, end):
+              header = os.environ.get("_X_AMZN_TRACE_ID", "")
+              parts = dict(p.split("=", 1) for p in header.split(";") if "=" in p)
+              if parts.get("Sampled") != "1":
+                  return
+              doc = {
+                  "name": "DynamoDB", "id": secrets.token_hex(8), "type": "subsegment",
+                  "namespace": "aws", "start_time": start, "end_time": end,
+                  "trace_id": parts["Root"], "parent_id": parts["Parent"],
+                  "aws": {"operation": "PutItem", "table_name": os.environ["TABLE_NAME"]},
+              }
+              host, port = os.environ["AWS_XRAY_DAEMON_ADDRESS"].split(":")
+              sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+              sock.sendto(b'{"format": "json", "version": 1}\n' + json.dumps(doc).encode(), (host, int(port)))
+              sock.close()
+
 
           def handler(event, context):
               failures = []
               for record in event["Records"]:
+                  cid = record["messageId"]
                   try:
                       body = json.loads(record["body"])
                       if body.get("fail"):
                           raise ValueError("poison message")
-                      table.put_item(
-                          Item={"eventId": body["eventId"], "payload": record["body"]},
-                          ConditionExpression="attribute_not_exists(eventId)",
-                      )
-                      print("processed", body["eventId"])
+                      start = time.time()
+                      try:
+                          table.put_item(
+                              Item={"eventId": body["eventId"], "payload": record["body"]},
+                              ConditionExpression="attribute_not_exists(eventId)",
+                          )
+                      finally:
+                          trace_dynamodb(start, time.time())
+                      logger.info("processed", extra={"eventId": body["eventId"], "correlationId": cid})
+                      count_metric("OrdersProcessed")
                   except ClientError as e:
                       if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
-                          print("duplicate skipped", body["eventId"])
+                          logger.info("duplicate_skipped", extra={"eventId": body["eventId"], "correlationId": cid})
                       else:
+                          logger.error("failed", extra={"errorType": type(e).__name__, "correlationId": cid})
                           failures.append({"itemIdentifier": record["messageId"]})
                   except Exception as e:
-                      print("failed", str(e))
+                      logger.error("failed", extra={"errorType": type(e).__name__, "correlationId": cid})
                       failures.append({"itemIdentifier": record["messageId"]})
               return {"batchItemFailures": failures}
 
