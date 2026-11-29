@@ -17,3 +17,18 @@ Example: `./deploy.sh orders-defence 438e46b`
 ## Teardown
 `aws cloudformation delete-stack --stack-name <stack-name> --region us-east-1`
 Delete app stacks first, the ECR stack last.
+
+## Observability (Practice 8)
+
+- Custom metric: `OrdersProcessed`, namespace `CourseProject/Orders`, dimension `Stage` (published with `put_metric_data` from the consumer Lambda).
+- Tracing: Lambda `Tracing: Active`; the consumer adds a DynamoDB subsegment to the trace.
+- Alarm: `DlqAlarm` on `ApproximateNumberOfMessagesVisible > 0` for the DLQ, notifying an SNS topic with a confirmed email subscription.
+- Dashboard: defined in `templates/app.yaml` (`Dashboard`), exported JSON in `dashboard.json`.
+- Saved Logs Insights query (consumer log group):
+```
+fields @timestamp, message, exceptionType, correlationId
+| filter level = "ERROR"
+| stats count(*) as n by exceptionType
+| sort n desc
+| limit 20
+```
