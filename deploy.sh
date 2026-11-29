@@ -10,5 +10,5 @@ aws cloudformation deploy \
   --stack-name "$STACK" \
   --template-file templates/app.yaml \
   --region us-east-1 \
-  --parameter-overrides Env="$ENV" RepoName="$REPO" ImageTag="$TAG" \
+  --parameter-overrides Env="$ENV" RepoName="$REPO" ImageTag="$TAG" "${@:4}" \
   --capabilities CAPABILITY_IAM
