@@ -211,7 +211,7 @@ Resources:
                       }],
                   )
               except Exception as e:
-                  logger.warning("metric_failed", extra={"errorType": type(e).__name__})
+                  logger.warning("metric_failed", extra={"exceptionType": type(e).__name__})
 
 
           def trace_dynamodb(start, end):
@@ -253,10 +253,10 @@ Resources:
                       if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
                           logger.info("duplicate_skipped", extra={"eventId": body["eventId"], "correlationId": cid})
                       else:
-                          logger.error("failed", extra={"errorType": type(e).__name__, "correlationId": cid})
+                          logger.error("failed", extra={"exceptionType": type(e).__name__, "correlationId": cid})
                           failures.append({"itemIdentifier": record["messageId"]})
                   except Exception as e:
-                      logger.error("failed", extra={"errorType": type(e).__name__, "correlationId": cid})
+                      logger.error("failed", extra={"exceptionType": type(e).__name__, "correlationId": cid})
                       failures.append({"itemIdentifier": record["messageId"]})
               return {"batchItemFailures": failures}
 
@@ -461,9 +461,9 @@ Resources:
       LogGroupNames:
         - !Ref ConsumerLogGroup
       QueryString: |
-        fields @timestamp, message, errorType, correlationId
+        fields @timestamp, message, exceptionType, correlationId
         | filter level = "ERROR"
-        | stats count(*) as n by errorType
+        | stats count(*) as n by exceptionType
         | sort n desc
         | limit 20
 
